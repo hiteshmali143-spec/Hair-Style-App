@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import 'package:camera/camera.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:google_ml_kit/google_ml_kit.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(StyleSyncApp());
+}
+
+class StyleSyncApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'StyleSync',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: HomeScreen(),
+    );
+  }
+}
+
+class HomeScreen extends StatefulWidget {
+  @override
+  _HomeScreenState createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  File? _image;
+  final picker = ImagePicker();
+  List<Face> _faces = [];
+  String _faceShape = 'Unknown';
+  String _selectedHairstyle = 'None';
+
+  // Pick image from gallery
+  Future<void> _pickImage() async {
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      setState(() {
+        _image = File(pickedFile.path);
+      });
+      _detectFaces();
+    }
+  }
+
+  // Detect faces using Google ML Kit
+  Future<void> _detectFaces() async {
+    if (_image == null) return;
+    final inputImage = InputImage.fromFilePath(_image!.path);
+    final faceDetector = GoogleMlKit.vision.faceDetector();
+    final faces = await faceDetector.processImage(inputImage);
+    setState(() {
+      _faces = faces;
+      _faceShape = _analyzeFaceShape(faces);
+    });
+  }
+
+  // Dummy face shape analysis (simplified)
+  String _analyzeFaceShape(List<Face> faces) {
+    if (faces.isEmpty) return 'No Face Detected';
+    // Example: Analyze face width, height, jawline (use real logic here)
+    return 'Oval'; // Placeholder
+  }
+
+  // Apply hairstyle (placeholder for AR rendering)
+  void _applyHairstyle(String hairstyle) {
+    setState(() {
+      _selectedHairstyle = hairstyle;
+    });
+    // Integrate AR rendering logic here (e.g., MediaPipe or ModiFace API)
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('StyleSync')),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            _image == null
+                ? Text('No image selected.')
+                : Image.file(_image!, height: 300),
+            SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _pickImage,
+              child: Text('Upload Selfie'),
+            ),
+            SizedBox(height: 20),
+            Text('Detected Face Shape: $_faceShape'),
+            Text('Selected Hairstyle: $_selectedHairstyle'),
+            SizedBox(height: 20),
+            Text('Try Hairstyles:'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ElevatedButton(
+                  onPressed: () => _applyHairstyle('Short Bob'),
+                  child: Text('Short Bob'),
+                ),
+                SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () => _applyHairstyle('Curly Long'),
+                  child: Text('Curly Long'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
